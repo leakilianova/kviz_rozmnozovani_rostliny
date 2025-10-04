@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rozmnožování Rostlin - Kvíz</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the game board */
+        .concept-card {
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            user-select: none;
+        }
+        .concept-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .target-box {
+            min-height: 150px;
+            border: 2px dashed #9ca3af;
+            transition: all 0.2s ease-in-out;
+        }
+        .target-box.highlight {
+            border-color: #3b82f6; /* Blue highlight */
+            background-color: #eff6ff;
+        }
+        .round-box {
+            background-color: #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans p-4 md:p-8">
+
+    <div id="app" class="max-w-4xl mx-auto">
+        
+        <header class="text-center mb-10 p-6 bg-white rounded-xl shadow-lg">
+            <h1 class="text-4xl font-extrabold text-green-700 mb-2">Rozmnožování Rostlin - Kvíz</h1>
+            <p class="text-gray-600 text-lg">Otestuj si znalosti ve čtyřech kolech. Každá správná položka je za jeden bod.</p>
+        </header>
+
+        <!-- Score and Control Panel -->
+        <div class="flex flex-col md:flex-row justify-between items-center mb-8 p-4 bg-white rounded-xl shadow-lg">
+            <div id="roundDisplay" class="text-xl font-semibold text-gray-800 mb-2 md:mb-0">
+                Kolo 1 / 4
+            </div>
+            <div id="scoreDisplay" class="text-xl font-semibold text-gray-800 mb-4 md:mb-0">
+                Celkové Skóre: 0 bodů
+            </div>
+            <button id="nextButton" onclick="handleNextAction()" class="px-6 py-3 bg-blue-600 text-white font-bold rounded-lg shadow-md hover:bg-blue-700 transition duration-150">
+                Zkontrolovat
+            </button>
+        </div>
+        
+        <div class="round-box">
+            <h2 id="roundTitle" class="text-2xl font-bold text-gray-700 mb-4 text-center"></h2>
+
+            <!-- Feedback Area -->
+            <div id="feedback" class="text-xl font-bold text-center mb-4 min-h-[30px]">
+                <!-- Zde se zobrazí zpětná vazba -->
+            </div>
+            
+            <!-- Dynamic Content Area -->
+            <div id="gameContent">
+                <!-- Content for R1, R2, R3 (Sorting) -->
+                <div id="sortingView" class="hidden">
+                    <!-- Concept Cards (Concepts to be clicked) -->
+                    <!-- conceptArea class will be set dynamically in JS for Round 3 -->
+                    <div id="conceptArea" class="gap-4 mb-8"> 
+                        <!-- Concepts will be generated here by JavaScript -->
+                    </div>
+
+                    <!-- Target Categories (Drop Zones) -->
+                    <div id="targetArea" class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <!-- Target Boxes will be generated here by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Content for R4 (Typing) -->
+                <div id="typingView" class="hidden space-y-6">
+                    <!-- Typing questions will be generated here by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Final Score View -->
+            <div id="finalScoreView" class="hidden text-center p-8 bg-white rounded-xl shadow-inner">
+                <h3 class="text-3xl font-bold text-green-600 mb-4">Hra dokončena!</h3>
+                <p class="text-2xl text-gray-700">Tvé celkové skóre je:</p>
+                <p id="finalScoreText" class="text-5xl font-extrabold text-blue-700 mt-2 mb-6">0 / 0</p>
+                <button onclick="startGame()" class="px-8 py-4 bg-purple-600 text-white font-bold rounded-lg shadow-md hover:bg-purple-700 transition duration-150">
+                    Začít Novou Hru
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Global State ---
+        let currentRound = 0;
+        let totalScore = 0;
+        let totalMaxScore = 0;
+        let selectedConceptId = null;
+        let roundFinished = false; 
+
+        // --- Data Structure for all 4 Rounds ---
+        const allGameData = [
+            // ROUND 1: Pohlavní vs. Nepohlavní (10 items) - 10 bodů
+            {
+                roundId: 1,
+                title: "Kolo 1: Pohlavní vs. Nepohlavní rozmnožování",
+                categories: { SEXUAL: "Pohlavní rozmnožování", ASEXUAL: "Nepohlavní rozmnožování" },
+                type: "SORTING",
+                concepts: [
+                    { id: 101, concept: "Pylové zrno a vajíčko (Gamety)", type: "SEXUAL", isCorrect: undefined },
+                    { id: 102, concept: "Výsledek: Semeno s variabilitou", type: "SEXUAL", isCorrect: undefined },
+                    { id: 103, concept: "Výhoda: Větší odolnost vůči chorobám", type: "SEXUAL", isCorrect: undefined },
+                    { id: 104, concept: "Nevýhoda: Energeticky náročné a pomalé", type: "SEXUAL", isCorrect: undefined },
+                    { id: 105, concept: "Proces: Vytváří dceřinou rostlinu z jedné buňky/části", type: "ASEXUAL", isCorrect: undefined },
+                    { id: 106, concept: "Rozrůstání oddenků, hlízami nebo řízkování", type: "ASEXUAL", isCorrect: undefined },
+                    { id: 107, concept: "Výsledek: Klon rodiče (genetická kopie)", type: "ASEXUAL", isCorrect: undefined },
+                    { id: 108, concept: "Výhoda: Rychlé osídlení, stačí jeden rodič", type: "ASEXUAL", isCorrect: undefined },
+                    { id: 109, concept: "Nutnost opylovačů (vítr, hmyz)", type: "SEXUAL", isCorrect: undefined },
+                    { id: 110, concept: "Nevýhoda: Nízká genetická variabilita", type: "ASEXUAL", isCorrect: undefined },
+                ]
+            },
+            // ROUND 2: Opylení vs. Oplodnění (8 items) - 8 bodů
+            {
+                roundId: 2,
+                title: "Kolo 2: Opylení vs. Oplození",
+                categories: { POLLINATION: "Opylení", FERTILIZATION: "Oplození" },
+                type: "SORTING",
+                concepts: [
+                    { id: 201, concept: "Přenos pylu z prašníku na bliznu", type: "POLLINATION", isCorrect: undefined },
+                    { id: 202, concept: "Splynutí jader samčí a samičí gamety", type: "FERTILIZATION", isCorrect: undefined },
+                    { id: 203, concept: "Probíhá uvnitř vajíčka v semeníku", type: "FERTILIZATION", isCorrect: undefined },
+                    { id: 204, concept: "Vznik zygoty", type: "FERTILIZATION", isCorrect: undefined },
+                    { id: 205, concept: "Lze rozdělit na samosprašné a cizosprašné", type: "POLLINATION", isCorrect: undefined },
+                    { id: 206, concept: "Zajištěno hmyzem (entomogamie) nebo větrem (anemogamie)", type: "POLLINATION", isCorrect: undefined },
+                    { id: 207, concept: "Probíhá po vyklíčení pylové láčky", type: "FERTILIZATION", isCorrect: undefined },
+                    { id: 208, concept: "Předchází oplodnění", type: "POLLINATION", isCorrect: undefined },
+                ]
+            },
+            // ROUND 3: Párování Pojmů a Definice (6 items) - 6 bodů
+            {
+                roundId: 3,
+                title: "Kolo 3: Spoj pojmy s jejich vysvětlením",
+                categories: { CIZOSPRAŠNOST: "Cizosprašnost", SAMOSPRAŠNOST: "Samosprašnost", BLIZNA: "Blizna", PESTÍK: "Pestík", SEMENO: "Semeno", PLOD: "Plod" },
+                type: "SORTING",
+                concepts: [
+                    { id: 301, concept: "Pyl pochází z jiné rostliny téhož druhu", type: "CIZOSPRAŠNOST", isCorrect: undefined },
+                    { id: 302, concept: "Pyl pochází z téže rostliny nebo květu", type: "SAMOSPRAŠNOST", isCorrect: undefined },
+                    { id: 303, concept: "Přijímací plocha pylu na vrcholu pestíku", type: "BLIZNA", isCorrect: undefined },
+                    { id: 304, concept: "Samičí pohlavní orgán v květu obsahující vajíčka", type: "PESTÍK", isCorrect: undefined },
+                    { id: 305, concept: "Obalené vajíčko s uloženým zárodkem nové rostliny", type: "SEMENO", isCorrect: undefined },
+                    { id: 306, concept: "Výsledek přeměny stěny semeníku po oplodnění", type: "PLOD", isCorrect: undefined }
+                ]
+            },
+            // ROUND 4: Definice (4 items) - 4 body
+            {
+                roundId: 4,
+                title: "Kolo 4: Napiš správný termín",
+                type: "TYPING",
+                concepts: [
+                    { definition: "Proces, který vyžaduje spojení samčí a samičí gamety, což vede k vysoké genetické variabilitě.", correctTerm: "Pohlavní rozmnožování", category: "Pohlavní/Nepohlavní" },
+                    { definition: "Proces, při kterém je potomek genetickou kopií rodiče, protože vzniká z jedné buňky nebo části těla.", correctTerm: "Nepohlavní rozmnožování", category: "Pohlavní/Nepohlavní" },
+                    { definition: "Přenos pylových zrn z prašníku tyčinky na bliznu pestíku.", correctTerm: "Opylení", category: "Opylení/Oplodnění" },
+                    { definition: "Vlastní splynutí jader samčí a samičí pohlavní buňky, po kterém následuje vznik zygoty.", correctTerm: "Oplodnění", category: "Opylení/Oplodnění" }
+                ]
+            }
+        ];
+
+        // --- Utility Functions ---
+
+        /** Shuffles array in place. */
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        /** Normalizes string for case/diacritic and space insensitive comparison. */
+        function normalizeString(str) {
+            if (!str) return "";
+            // Removes diacritics, converts to lowercase, and removes all whitespace
+            return str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s/g, ''); 
+        }
+        
+        // --- State Management and UI Updates ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            startGame();
+        });
+
+        function startGame() {
+            currentRound = 0;
+            totalScore = 0;
+            // Calculate total max score from all concepts in all rounds
+            totalMaxScore = allGameData.reduce((sum, round) => sum + (round.type === 'SORTING' ? round.concepts.length : round.concepts.length / 2), 0); 
+            roundFinished = false;
+
+            document.getElementById('finalScoreView').classList.add('hidden');
+            document.getElementById('gameContent').classList.remove('hidden');
+
+            // Ensure the next button is ready for the first check
+            document.getElementById('nextButton').textContent = "Zkontrolovat";
+
+
+            updateScoreDisplay();
+            nextRound(); // Start the first round
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById('scoreDisplay').textContent = `Celkové Skóre: ${totalScore} / ${totalMaxScore} bodů`;
+            document.getElementById('roundDisplay').textContent = `Kolo ${currentRound} / ${allGameData.length}`;
+        }
+
+        function setFeedback(message, colorClass) {
+            const feedback = document.getElementById('feedback');
+            feedback.textContent = message;
+            feedback.className = `text-xl font-bold text-center mb-4 ${colorClass}`;
+        }
+
+        function handleNextAction() {
+            if (roundFinished) { // If round is finished, move to next round
+                roundFinished = false;
+                nextRound();
+            } else { // If round is not finished, check the answer
+                checkAnswer();
+            }
+        }
+
+        function nextRound() {
+            // Clear target box highlighting from previous round
+            document.querySelectorAll('.target-box').forEach(box => {
+                box.classList.remove('correct-round', 'incorrect-round');
+            });
+            
+            // Check if game is finished
+            if (currentRound >= allGameData.length) {
+                showFinalScore();
+                return;
+            }
+
+            currentRound++;
+            const round = allGameData[currentRound - 1];
+
+            // Reset UI state
+            selectedConceptId = null;
+            roundFinished = false;
+            setFeedback(`Přiřaď pojmy do správných kategorií.`, "text-gray-600");
+            document.getElementById('nextButton').textContent = "Zkontrolovat";
+
+            const roundMaxScore = round.type === 'SORTING' ? round.concepts.length : round.concepts.length / 2;
+            document.getElementById('roundTitle').textContent = `${round.title} (${roundMaxScore} bodů)`;
+            updateScoreDisplay();
+            
+            // Render specific round content
+            if (round.type === 'SORTING') {
+                renderSortingRound(round);
+            } else if (round.type === 'TYPING') {
+                renderTypingRound(round);
+            }
+        }
+
+        // --- ROUNDS 1-3: Sorting/Matching Logic ---
+
+        function renderSortingRound(round) {
+            document.getElementById('sortingView').classList.remove('hidden');
+            document.getElementById('typingView').classList.add('hidden');
+
+            const conceptArea = document.getElementById('conceptArea');
+            
+            // Logika pro úpravu layoutu pro Kolo 3
+            if (round.roundId === 3) {
+                // Kolo 3 má dlouhé definice, použijeme jeden sloupec pro čitelnost
+                conceptArea.className = "grid grid-cols-1 gap-4 mb-8";
+            } else {
+                // Kola 1 a 2 mají kratší pojmy, použijeme mřížku
+                conceptArea.className = "grid grid-cols-2 md:grid-cols-4 gap-4 mb-8";
+            }
+
+
+            // Only shuffle/map if concepts haven't been assigned yet (first time entering round)
+            if (round.concepts.every(c => c.currentCategory === undefined || c.currentCategory === null)) {
+                // Ensure initial state for concepts is clean
+                const concepts = shuffleArray(round.concepts.map(c => ({ ...c, currentCategory: null, isCorrect: undefined })));
+                round.concepts = concepts; 
+            }
+
+            // Render Target Boxes
+            const targetArea = document.getElementById('targetArea');
+            targetArea.innerHTML = '';
+            // Nastaví počet sloupců pro cílovou oblast
+            const numCategories = Object.keys(round.categories).length;
+            targetArea.className = `grid grid-cols-1 sm:grid-cols-2 ${numCategories > 4 ? 'lg:grid-cols-3' : ''} gap-6`;
+
+
+            for (const [id, title] of Object.entries(round.categories)) {
+                const box = document.createElement('div');
+                box.id = id;
+                box.className = "target-box p-4 bg-gray-100 rounded-xl shadow-inner transition duration-300 border-gray-300";
+                // Zde se zobrazí TĚSNÉ POJMY (Blizna, Pestík, Plod) - jsou krátké
+                box.innerHTML = `<h2 class="text-xl font-bold text-gray-800 mb-3">${title}</h2><div class="assigned-concepts space-y-2"></div>`;
+                box.onclick = () => handleTargetClick(id);
+                targetArea.appendChild(box);
+            }
+
+            // Render Concepts (Dlouhé DEFINICE)
+            renderConcepts(round.concepts);
+        }
+
+        function renderConcepts(concepts) {
+            const conceptArea = document.getElementById('conceptArea');
+            conceptArea.innerHTML = '';
+
+            // Reset target boxes display
+            document.querySelectorAll('.assigned-concepts').forEach(el => el.innerHTML = '');
+
+            concepts.forEach(concept => {
+                if (concept.currentCategory === null || concept.currentCategory === undefined) {
+                    // Render unassigned card in conceptArea
+                    const card = document.createElement('div');
+                    card.id = `concept-${concept.id}`;
+                    
+                    // Style pro nepřiřazené karty
+                    card.className = "concept-card p-4 bg-white rounded-lg shadow-md border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-100 transition duration-150 text-left";
+                    
+                    card.textContent = concept.concept;
+                    card.onclick = () => selectConcept(concept.id);
+                    conceptArea.appendChild(card);
+                } else {
+                    // Re-render assigned concept in targetBox
+                    const targetBox = document.getElementById(concept.currentCategory)?.querySelector('.assigned-concepts');
+                    if (targetBox) {
+                        const assignedCard = document.createElement('div');
+                        assignedCard.id = `concept-${concept.id}`;
+                        
+                        let cardClass = "p-2 rounded-md text-sm shadow flex justify-between items-center";
+
+                        // VIZUÁLNÍ ZPĚTNÁ VAZBA PRO JEDNOTLIVÉ KARTY
+                        if (concept.isCorrect === true) {
+                            cardClass += " bg-green-200 text-green-800 border border-green-400";
+                            assignedCard.onclick = null; // Nelze odebrat, je správně
+                            assignedCard.style.cursor = 'default';
+                        } else if (concept.isCorrect === false) {
+                            cardClass += " bg-red-200 text-red-800 border border-red-400 hover:bg-red-300 cursor-pointer";
+                            assignedCard.onclick = () => unassignConcept(concept.id); // Lze odebrat, je chybně
+                        } else {
+                            cardClass += " bg-white text-gray-700 hover:bg-red-50 cursor-pointer";
+                            assignedCard.onclick = () => unassignConcept(concept.id); // Lze odebrat před kontrolou
+                        }
+                        
+                        assignedCard.className = cardClass;
+                        assignedCard.textContent = concept.concept;
+                        targetBox.appendChild(assignedCard);
+                    }
+                }
+            });
+        }
+
+        function selectConcept(id) {
+            if (roundFinished) return; // Prevent selection after checking
+
+            // Deselect previous
+            if (selectedConceptId) {
+                const prevCard = document.getElementById(`concept-${selectedConceptId}`);
+                if (prevCard) prevCard.classList.remove('ring-4', 'ring-blue-400');
+            }
+
+            // Select new
+            selectedConceptId = id;
+            document.getElementById(`concept-${id}`).classList.add('ring-4', 'ring-blue-400');
+            setFeedback("Vybrán pojem. Klikni na kategorii pro přiřazení.", "text-blue-600");
+
+            // Highlight target boxes
+            document.querySelectorAll('.target-box').forEach(box => box.classList.add('highlight'));
+        }
+
+        function handleTargetClick(targetCategoryId) {
+            if (roundFinished) return; // Prevent assignment after checking
+            
+            if (selectedConceptId !== null) {
+                assignConcept(selectedConceptId, targetCategoryId);
+            }
+        }
+
+        function assignConcept(conceptId, targetCategoryId) {
+            const round = allGameData[currentRound - 1];
+            const conceptIndex = round.concepts.findIndex(c => c.id === conceptId);
+            
+            if (conceptIndex > -1) {
+                round.concepts[conceptIndex].currentCategory = targetCategoryId;
+                
+                // Clear selection state
+                const currentCard = document.getElementById(`concept-${conceptId}`);
+                if (currentCard) currentCard.classList.remove('ring-4', 'ring-blue-400');
+                selectedConceptId = null;
+                
+                // Remove highlight from target boxes
+                document.querySelectorAll('.target-box').forEach(box => box.classList.remove('highlight'));
+
+                renderConcepts(round.concepts);
+                setFeedback(`Pojem přiřazen do kategorie.`, "text-gray-600");
+            }
+        }
+        
+        function unassignConcept(conceptId) {
+            const round = allGameData[currentRound - 1];
+            const conceptIndex = round.concepts.findIndex(c => c.id === conceptId);
+
+            if (conceptIndex > -1 && (round.concepts[conceptIndex].isCorrect === false || round.concepts[conceptIndex].isCorrect === undefined)) {
+                // Allow unassign only if it was incorrect or before check
+                round.concepts[conceptIndex].currentCategory = null;
+                round.concepts[conceptIndex].isCorrect = undefined; // Reset correctness
+                renderConcepts(round.concepts);
+                setFeedback(`Pojem vrácen do zásobníku.`, "text-gray-600");
+            }
+        }
+
+        // --- ROUND 4: Typing Logic ---
+
+        function renderTypingRound(round) {
+            document.getElementById('sortingView').classList.add('hidden');
+            document.getElementById('typingView').classList.remove('hidden');
+
+            const typingView = document.getElementById('typingView');
+            typingView.innerHTML = '';
+            
+            // Randomly select 1 from Category 1 and 1 from Category 2
+            const group1 = round.concepts.filter(c => c.category === "Pohlavní/Nepohlavní");
+            const group2 = round.concepts.filter(c => c.category === "Opylení/Oplodnění");
+
+            const q1 = group1[Math.floor(Math.random() * group1.length)];
+            const q2 = group2[Math.floor(Math.random() * group2.length)];
+            
+            // Store selected questions for checking
+            round.activeQuestions = [q1, q2];
+
+            round.activeQuestions.forEach((q, index) => {
+                const qEl = document.createElement('div');
+                qEl.className = "p-4 bg-white rounded-lg shadow-md border border-gray-200";
+                qEl.innerHTML = `
+                    <p class="text-gray-700 mb-3 font-medium">Definice: <span class="font-bold text-lg text-red-600">${q.definition}</span></p>
+                    <label for="input-q${index}" class="block text-sm font-medium text-gray-500 mb-1">Napiš termín:</label>
+                    <input type="text" id="input-q${index}" data-correct="${normalizeString(q.correctTerm)}" class="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500">
+                    <p id="result-q${index}" class="mt-2 text-sm font-bold"></p>
+                `;
+                typingView.appendChild(qEl);
+            });
+        }
+        
+        // --- Answer Checking and Score Calculation ---
+
+        function checkAnswer() {
+            const round = allGameData[currentRound - 1];
+            let roundScore = 0;
+
+            if (round.type === 'SORTING') {
+                const allAssigned = round.concepts.every(c => c.currentCategory !== null && c.currentCategory !== undefined);
+
+                if (!allAssigned) {
+                    setFeedback("Nejprve musíš přiřadit všechny pojmy!", "text-red-600");
+                    return;
+                }
+
+                // Reset target box color for round check
+                document.querySelectorAll('.target-box').forEach(box => box.classList.remove('highlight'));
+                
+                // Check each concept and update its state (isCorrect)
+                round.concepts.forEach(concept => {
+                    const isCorrect = concept.currentCategory === concept.type;
+                    concept.isCorrect = isCorrect; 
+                    if (isCorrect) {
+                        roundScore++;
+                    }
+                });
+                
+                // Re-render concepts to display the red/green card feedback
+                renderConcepts(round.concepts); 
+
+                if (roundScore === round.concepts.length) {
+                    setFeedback(`Správně! Získal(a) jsi plný počet: ${roundScore}/${round.concepts.length} bodů.`, "text-green-600");
+                } else {
+                    setFeedback(`Dobrá práce! Máš ${roundScore}/${round.concepts.length} bodů. Zkus přehodnotit označené pojmy (červená barva).`, "text-red-600");
+                }
+
+                totalScore += roundScore;
+                roundFinished = true;
+
+            } else if (round.type === 'TYPING') {
+                
+                round.activeQuestions.forEach((q, index) => {
+                    const inputEl = document.getElementById(`input-q${index}`);
+                    const resultEl = document.getElementById(`result-q${index}`);
+                    
+                    if (inputEl.disabled) return; 
+
+                    const userAnswer = normalizeString(inputEl.value);
+                    const correctTermNormalized = normalizeString(q.correctTerm);
+                    
+                    let isCorrect = false;
+
+                    // Logika pro rozšířenou kontrolu odpovědí podle požadavku uživatele
+                    const def1 = "Proces, který vyžaduje spojení samčí a samičí gamety, což vede k vysoké genetické variabilitě.";
+                    const def2 = "Přenos pylových zrn z prašníku tyčinky na bliznu pestíku.";
+                    const def3 = "Proces, při kterém je potomek genetickou kopií rodiče, protože vzniká z jedné buňky nebo části těla.";
+                    const def4 = "Vlastní splynutí jader samčí a samičí pohlavní buňky, po kterém následuje vznik zygoty.";
+
+                    if (q.definition === def1) {
+                        // Akceptuje: Pohlavní rozmnožování, Pohlavní rozmnožení, Oplodnění
+                        const accepted = [
+                            normalizeString("Pohlavní rozmnožování"),
+                            normalizeString("Pohlavní rozmnožení"),
+                            normalizeString("Oplodnění") 
+                        ];
+                        isCorrect = accepted.includes(userAnswer);
+                    } else if (q.definition === def2) {
+                        // Akceptuje: Opylení, Opylování
+                        const accepted = [
+                            normalizeString("Opylení"),
+                            normalizeString("Opylování")
+                        ];
+                        isCorrect = accepted.includes(userAnswer);
+                    } else if (q.definition === def3) {
+                        // AKTUÁLNÍ POŽADAVEK: Akceptuje: nepohlavní rozmnožení, nepohlavní rozmnožování, vegetativní rozmnožování
+                        const accepted = [
+                            normalizeString("Nepohlavní rozmnožení"),
+                            normalizeString("Nepohlavní rozmnožování"),
+                            normalizeString("Vegetativní rozmnožování") 
+                        ];
+                        isCorrect = accepted.includes(userAnswer);
+                    } else if (q.definition === def4) {
+                        // AKTUÁLNÍ POŽADAVEK: Akceptuje: oplození, oplodnění
+                        const accepted = [
+                            normalizeString("Oplození"),
+                            normalizeString("Oplodnění")
+                        ];
+                        isCorrect = accepted.includes(userAnswer);
+                    } else {
+                        // Výchozí kontrola pro ostatní otázky
+                        isCorrect = userAnswer === correctTermNormalized;
+                    }
+
+
+                    if (isCorrect) {
+                        roundScore++;
+                        // Použije se původní correctTerm pro zobrazení správné odpovědi
+                        resultEl.textContent = `Správně! (${q.correctTerm})`; 
+                        resultEl.classList.remove('text-red-600');
+                        resultEl.classList.add('text-green-600');
+                        inputEl.disabled = true;
+                        inputEl.classList.remove('border-gray-300', 'border-red-500');
+                        inputEl.classList.add('bg-green-100', 'border-green-500');
+                    } else {
+                        // VIZUÁLNÍ ZPĚTNÁ VAZBA PRO CHYBU
+                        resultEl.textContent = `Špatně. Správně je: ${q.correctTerm}`;
+                        resultEl.classList.remove('text-green-600');
+                        resultEl.classList.add('text-red-600');
+                        inputEl.classList.remove('border-gray-300', 'border-green-500');
+                        inputEl.classList.add('bg-red-100', 'border-red-500');
+                        inputEl.disabled = true;
+                    }
+                });
+
+                setFeedback(`Kolo dokončeno! Získal(a) jsi ${roundScore}/${round.activeQuestions.length} bodů.`, "text-blue-600");
+                
+                totalScore += roundScore;
+                roundFinished = true;
+            }
+
+            updateScoreDisplay();
+            document.getElementById('nextButton').textContent = "Pokračovat";
+        }
+        
+        // --- Final Score ---
+
+        function showFinalScore() {
+            document.getElementById('gameContent').classList.add('hidden');
+            document.getElementById('finalScoreView').classList.remove('hidden');
+            document.getElementById('finalScoreText').textContent = `${totalScore} / ${totalMaxScore}`;
+            document.getElementById('roundDisplay').textContent = `Hra dokončena!`;
+        }
+
+    </script>
+
+</body>
+</html>
